@@ -1,0 +1,66 @@
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+from statsmodels.tsa.seasonal import seasonal_decompose
+from statsmodels.tsa.arima.model import ARIMA
+from sklearn.metrics import mean_squared_error
+
+# 1. [span_0](start_span)Load and Prepare Data[span_0](end_span)
+# Note: Ensure 'airline-passengers.csv' is in your directory
+df = pd.read_csv("airline-passengers.csv", parse_dates=['Month'], index_col='Month')
+df.rename(columns={'Passengers': 'Passengers'}, inplace=True)
+[span_1](start_span)print("Data Head:\n", df.head())[span_1](end_span)
+
+# 2. [span_2](start_span)Resample to Quarterly (Optional Example)[span_2](end_span)
+[span_3](start_span)quarterly = df.resample('Q').mean()[span_3](end_span)
+
+# 3. [span_4](start_span)Trend/Seasonality Decomposition[span_4](end_span)
+# Decompose into Trend, Seasonal, and Residual components
+[span_5](start_span)decomposition = seasonal_decompose(df['Passengers'], model='multiplicative')[span_5](end_span)
+
+# Plot components
+[span_6](start_span)fig = decomposition.plot()[span_6](end_span)
+[span_7](start_span)fig.set_size_inches(12, 8)[span_7](end_span)
+plt.show()
+
+# 4. [span_8](start_span)Moving Averages[span_8](end_span)
+# Calculating 6-month and 12-month moving averages
+[span_9](start_span)df['MA_6'] = df['Passengers'].rolling(window=6).mean()[span_9](end_span)
+[span_10](start_span)df['MA_12'] = df['Passengers'].rolling(window=12).mean()[span_10](end_span)
+
+# Plot comparison
+plt.figure(figsize=(12, 6))
+plt.plot(df['Passengers'], label='Actual')
+plt.plot(df['MA_6'], label='6-Month MA', linestyle='--')
+plt.plot(df['MA_12'], label='12-Month MA', color='red')
+[span_11](start_span)plt.title('Moving Averages Smoothing')[span_11](end_span)
+plt.legend()
+plt.show()
+
+# 5. [span_12](start_span)ARIMA Forecasting[span_12](end_span)
+# Split data: last 12 months for testing
+[span_13](start_span)train = df['Passengers'].iloc[:-12][span_13](end_span)
+[span_14](start_span)test = df['Passengers'].iloc[-12:][span_14](end_span)
+
+# Fit SARIMA model (p,d,q) x (P,D,Q,s)
+# Parameters based on the guide: (2,1,1) and seasonal (1,1,1,12)
+[span_15](start_span)model = ARIMA(train, order=(2, 1, 1), seasonal_order=(1, 1, 1, 12))[span_15](end_span)
+[span_16](start_span)result = model.fit()[span_16](end_span)
+
+# Forecast for the next 12 steps
+[span_17](start_span)forecast = result.forecast(steps=12)[span_17](end_span)
+
+# Evaluate using RMSE
+[span_18](start_span)rmse = np.sqrt(mean_squared_error(test, forecast))[span_18](end_span)
+[span_19](start_span)print(f"RMSE: {rmse:.1f} passengers")[span_19](end_span)
+
+# 6. [span_20](start_span)Plot Forecast vs Actual[span_20](end_span)
+plt.figure(figsize=(12, 6))
+plt.plot(train.index, train, label='Training Data')
+plt.plot(test.index, test, label='Actual', color='blue')
+plt.plot(test.index, forecast, label='Forecast', color='red', linestyle='--')
+# Fill confidence interval (approximation)
+[span_21](start_span)plt.fill_between(test.index, forecast * 0.8, forecast * 1.2, alpha=0.2)[span_21](end_span)
+[span_22](start_span)plt.title(f"ARIMA Forecast (RMSE={rmse:.1f})")[span_22](end_span)
+plt.legend()
+plt.show()
